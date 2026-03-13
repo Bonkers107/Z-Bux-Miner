@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Z-bux Miner</title>
+
+<style>
+body{
+font-family:Arial;
+background:#1e1e1e;
+color:white;
+text-align:center;
+}
+
+input,button{
+padding:10px;
+font-size:16px;
+margin:5px;
+}
+
+#leaderboard{
+margin-top:20px;
+font-size:18px;
+}
+</style>
+
+</head>
+
+<body>
+
+<h1>Z-bux Miner</h1>
+
+<input id="name" placeholder="Enter name">
+
+<h2 id="problem"></h2>
+
+<input id="answer" type="number">
+<button onclick="check()">Mine Z-bux</button>
+
+<p id="result"></p>
+<p id="stats"></p>
+
+<h2>Leaderboard</h2>
+<div id="leaderboard">Loading...</div>
+
+<script>
+
+/* -------------------------
+JSONBIN INFO
+------------------------- */
+
+const BIN_ID = "69b3591ac3097a1dd51e697e"
+const API_KEY = "$2a$10$wbgwz5bMeUjyeeJanEKYsOx7pYBOpxMKyV1evHaLfVAm1BbI1Es8a"
+
+/* ------------------------- */
+
+let coins = Number(localStorage.getItem("coins")) || 0
+let solved = Number(localStorage.getItem("solved")) || 0
+let streak = 0
+let answer = 0
+
+function save(){
+
+localStorage.setItem("coins",coins)
+localStorage.setItem("solved",solved)
+
+}
+
+function generate(){
+
+let difficulty = Math.floor(solved/100)+1
+
+let a,b,op
+
+if(difficulty==1){
+a=Math.floor(Math.random()*10)+1
+b=Math.floor(Math.random()*10)+1
+op=["+","-"][Math.floor(Math.random()*2)]
+}
+else{
+a=Math.floor(Math.random()*50)+1
+b=Math.floor(Math.random()*20)+1
+op=["+","-","*"][Math.floor(Math.random()*3)]
+}
+
+answer = eval(a+op+b)
+
+document.getElementById("problem").innerText = a+" "+op+" "+b+" = ?"
+
+update()
+
+}
+
+function check(){
+
+let user = Number(document.getElementById("answer").value)
+
+if(user===answer){
+
+coins++
+solved++
+streak++
+
+if(streak%10===0){
+coins+=5
+document.getElementById("result").innerText="🔥 +5 Z-bux streak bonus!"
+}
+else{
+document.getElementById("result").innerText="+1 Z-bux mined!"
+}
+
+}
+else{
+
+streak=0
+document.getElementById("result").innerText="Wrong!"
+
+}
+
+document.getElementById("answer").value=""
+
+save()
+update()
+generate()
+
+submitScore()
+
+}
+
+function update(){
+
+document.getElementById("stats").innerText =
+"Z-bux: "+coins+" | Solved: "+solved+" | Streak: "+streak
+
+}
+
+/* -------------------------
+LEADERBOARD FUNCTIONS
+------------------------- */
+
+async function submitScore(){
+
+let name = document.getElementById("name").value
+
+if(!name) return
+
+let response = await fetch(`https://api.jsonbin.io/v3/b/${BIN_ID}/latest`,{
+headers:{
+"X-Master-Key":API_KEY
+}
+})
+
+let data = await response.json()
+
+let players = data.record.players || []
+
+let existing = players.find(p=>p.name===name)
+
+if(existing){
+if(coins > existing.coins){
+existing.coins = coins
+}
+}
+else{
+players.push({name:name,coins:coins})
+}
+
+players.sort((a,b)=>b.coins-a.coins)
+
+players = players.slice(0,10)
+
+await fetch(`https://api.jsonbin.io/v3/b/${BIN_ID}`,{
+method:"PUT",
+headers:{
+"Content-Type":"application/json",
+"X-Master-Key":API_KEY
+},
+body:JSON.stringify({players:players})
+})
+
+loadLeaderboard()
+
+}
+
+async function loadLeaderboard(){
+
+let response = await fetch(`https://api.jsonbin.io/v3/b/${BIN_ID}/latest`,{
+headers:{
+"X-Master-Key":API_KEY
+}
+})
+
+let data = await response.json()
+
+let players = data.record.players || []
+
+let html=""
+
+players.forEach(p=>{
+html += p.name+" — "+p.coins+" Z-bux<br>"
+})
+
+document.getElementById("leaderboard").innerHTML = html
+
+}
+
+/* ------------------------- */
+
+generate()
+loadLeaderboard()
+
+</script>
+
+</body>
+</html>
